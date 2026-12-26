@@ -1,0 +1,2 @@
+# Write one quote per line. Lines starting with # are ignored.
+# Your quotes are posted first, top to bottom, exactly as written.
