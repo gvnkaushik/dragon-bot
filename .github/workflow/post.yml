@@ -1,0 +1,48 @@
+name: Post dragon reel
+on:
+  schedule:            # UTC times. In India: 8:37, 13:37 and 20:37
+    - cron: "7 3 * * *"
+    - cron: "7 8 * * *"
+    - cron: "7 15 * * *"
+  workflow_dispatch:   # the "Run workflow" button
+concurrency: dragon-post
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+env:
+  IG_TOKEN: ${{ secrets.IG_TOKEN }}
+  GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+  NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python bot.py build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/site
+      - id: pages
+        uses: actions/deploy-pages@v4
+      - run: python bot.py publish
+        env:
+          SITE_URL: ${{ steps.pages.outputs.page_url }}
+      - name: Save history
+        if: always()
+        run: |
+          git config user.name dragon-bot
+          git config user.email bot@users.noreply.github.com
+          git add state.json
+          git diff --cached --quiet || git commit -m "Update post history"
+          git pull --rebase && git push
+      - if: failure()
+        run: python bot.py notify "A post FAILED. Open GitHub, Actions tab, to see why."
